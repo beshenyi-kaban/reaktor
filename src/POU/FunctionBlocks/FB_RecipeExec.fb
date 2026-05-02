@@ -1,0 +1,121 @@
+(*
+    FB_RecipeExec
+    -------------
+    ISA-88-style sequential phase executor.
+
+    State diagram:
+
+        IDLE --(Start & RecipeValid)--> RUNNING
+        RUNNING --(transition condition)--> RUNNING (next phase)
+        RUNNING --(last phase complete)--> COMPLETE
+        RUNNING --(Hold)--> HELD --(Resume)--> RUNNING
+        RUNNING|HELD --(Abort | Interlock trip)--> ABORTING --> ABORTED
+        any --(internal error)--> FAULTED
+
+    Transitions are evaluated once per scan; the executor advances at most
+    one phase per scan. A recipe whose CRC does not match its computed
+    image refuses to start (RecipeValid := FALSE) and the FB stays in IDLE.
+*)
+FUNCTION_BLOCK FB_RecipeExec
+VAR_INPUT
+    Recipe       : ST_Recipe;
+    Start        : BOOL;
+    Hold         : BOOL;
+    Resume       : BOOL;
+    Abort        : BOOL;
+    InterlockBits: DWORD;          // currently-tripped interlocks
+    NowMs        : UDINT;
+END_VAR
+VAR_OUTPUT
+    State        : E_PhaseState;
+    PhaseIdx     : INT;
+    TempSP_K     : REAL;
+    AgitatorSP   : REAL;
+    DoseTarget_kg: REAL;
+    Done         : BOOL;
+    RecipeValid  : BOOL;
+END_VAR
+VAR
+    phaseStartMs : UDINT;
+    bodyPv_K     : REAL;
+    crcCalc      : WORD;
+    rtStart      : R_TRIG;
+END_VAR
+
+    rtStart(CLK := Start);
+
+    // Validate recipe on every scan (cheap; recipe is small).
+    crcCalc := F_CrcSum(ADR(Recipe.Phases), TO_UDINT(SIZEOF(Recipe.Phases)));
+    RecipeValid := (crcCalc = Recipe.Crc16) AND (Recipe.NumPhases >= 1) AND (Recipe.NumPhases <= 32);
+
+    CASE State OF
+
+        E_PhaseState.IDLE:
+            IF rtStart.Q AND RecipeValid THEN
+                PhaseIdx     := 1;
+                phaseStartMs := NowMs;
+                State        := E_PhaseState.RUNNING;
+            END_IF
+
+        E_PhaseState.RUNNING:
+            // Apply current phase setpoints.
+            TempSP_K      := Recipe.Phases[PhaseIdx].TempSP_K;
+            AgitatorSP    := Recipe.Phases[PhaseIdx].AgitatorSP_RPM;
+            DoseTarget_kg := Recipe.Phases[PhaseIdx].DoseTarget_kg;
+
+            // Phase-local interlock trip.
+            IF (InterlockBits AND Recipe.Phases[PhaseIdx].InterlockMask) <> 0 THEN
+                State := E_PhaseState.ABORTING;
+            ELSIF Hold THEN
+                State := E_PhaseState.HELD;
+            ELSIF Abort THEN
+                State := E_PhaseState.ABORTING;
+            ELSE
+                // Evaluate transition.
+                CASE Recipe.Phases[PhaseIdx].TransitionMode OF
+                    0:  // timed
+                        IF (NowMs - phaseStartMs) >= TIME_TO_UDINT(Recipe.Phases[PhaseIdx].Duration) THEN
+                            PhaseIdx     := PhaseIdx + 1;
+                            phaseStartMs := NowMs;
+                        END_IF
+                    1:  // pv-cross
+                        IF ABS(bodyPv_K - Recipe.Phases[PhaseIdx].Target) <= Recipe.Phases[PhaseIdx].Tolerance THEN
+                            PhaseIdx     := PhaseIdx + 1;
+                            phaseStartMs := NowMs;
+                        END_IF
+                    2:  // operator-ack
+                        IF Recipe.Phases[PhaseIdx].AckRequest THEN
+                            Recipe.Phases[PhaseIdx].AckRequest := FALSE;
+                            PhaseIdx     := PhaseIdx + 1;
+                            phaseStartMs := NowMs;
+                        END_IF
+                END_CASE
+
+                IF PhaseIdx > Recipe.NumPhases THEN
+                    State := E_PhaseState.COMPLETE;
+                END_IF
+            END_IF
+
+        E_PhaseState.HELD:
+            IF Resume THEN State := E_PhaseState.RUNNING; END_IF
+            IF Abort  THEN State := E_PhaseState.ABORTING; END_IF
+
+        E_PhaseState.ABORTING:
+            // Drive everything safe, then settle.
+            TempSP_K      := 298.15;
+            AgitatorSP    := 0.0;
+            DoseTarget_kg := 0.0;
+            State         := E_PhaseState.ABORTED;
+
+        E_PhaseState.ABORTED, E_PhaseState.COMPLETE, E_PhaseState.FAULTED:
+            Done := TRUE;
+            IF rtStart.Q AND RecipeValid THEN
+                State        := E_PhaseState.IDLE;
+                PhaseIdx     := 0;
+                Done         := FALSE;
+            END_IF
+    END_CASE
+
+    // Track latest body PV from globals for pv-cross transitions.
+    bodyPv_K := GVL_Tags.TT_201_K;
+END_FUNCTION_BLOCK

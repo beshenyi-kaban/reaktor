@@ -1,0 +1,69 @@
+(*
+    FB_ValveCtrl
+    ------------
+    Drives an on/off valve with redundant feedback. The valve has two
+    limit switches (open / closed). Stuck-valve detection raises a
+    fault if the valve does not reach the commanded state within
+    `TravelTime_ms`.
+
+    Two-out-of-three voting: an explicit `Vote2oo3` input enables a
+    third virtual feedback that is taken from the analog position
+    transmitter (in `PosFeedbackPct`). When at least two of the three
+    sources agree, the valve is considered to be in the commanded state.
+*)
+FUNCTION_BLOCK FB_ValveCtrl
+VAR_INPUT
+    CmdOpen       : BOOL;
+    LS_Open       : BOOL;
+    LS_Closed     : BOOL;
+    PosFeedbackPct: REAL;
+    Vote2oo3      : BOOL;
+    TravelTime_ms : UDINT;
+    NowMs         : UDINT;
+END_VAR
+VAR_OUTPUT
+    DriveOpen     : BOOL;
+    InPosition    : BOOL;
+    StuckFault    : BOOL;
+END_VAR
+VAR
+    moveStartMs   : UDINT;
+    prevCmd       : BOOL;
+    posOpen       : BOOL;
+    posClosed     : BOOL;
+    agreeOpen     : INT;
+    agreeClosed   : INT;
+END_VAR
+
+    DriveOpen := CmdOpen AND NOT StuckFault;
+
+    posOpen   := PosFeedbackPct >= 95.0;
+    posClosed := PosFeedbackPct <= 5.0;
+
+    IF Vote2oo3 THEN
+        agreeOpen   := BOOL_TO_INT(LS_Open) + BOOL_TO_INT(NOT LS_Closed) + BOOL_TO_INT(posOpen);
+        agreeClosed := BOOL_TO_INT(LS_Closed) + BOOL_TO_INT(NOT LS_Open) + BOOL_TO_INT(posClosed);
+        IF CmdOpen THEN
+            InPosition := agreeOpen >= 2;
+        ELSE
+            InPosition := agreeClosed >= 2;
+        END_IF
+    ELSE
+        IF CmdOpen THEN
+            InPosition := LS_Open AND NOT LS_Closed;
+        ELSE
+            InPosition := LS_Closed AND NOT LS_Open;
+        END_IF
+    END_IF
+
+    // Restart the travel timer on each change of command.
+    IF CmdOpen <> prevCmd THEN
+        moveStartMs := NowMs;
+        StuckFault  := FALSE;
+    END_IF
+    prevCmd := CmdOpen;
+
+    IF NOT InPosition AND (NowMs - moveStartMs) > TravelTime_ms THEN
+        StuckFault := TRUE;
+    END_IF
+END_FUNCTION_BLOCK

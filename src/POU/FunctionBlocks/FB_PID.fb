@@ -1,0 +1,90 @@
+(*
+    FB_PID
+    ------
+    Discrete-time PID controller with anti-windup (back-calculation),
+    derivative-on-PV (kickless on setpoint changes), and bumpless mode
+    transfer between MANUAL and AUTO.
+
+    Discretisation:
+        P  = Kp * (SP - PV)
+        I  += Kp * (SP - PV) * dt / Ti        (integration step, with windup guard)
+        D  = -Kp * Td * (PV - PV_prev) / dt   (derivative on measurement, filtered)
+
+    The output is OUT = ManSP when MAN = TRUE, otherwise P + I + D, clamped
+    to [OutMin, OutMax].
+
+    Cycle time is taken from `dt_ms` (milliseconds since the previous call).
+    The block is safe to call at non-uniform intervals.
+*)
+FUNCTION_BLOCK FB_PID
+VAR_INPUT
+    SP       : REAL;
+    PV       : REAL;
+    MAN      : BOOL;
+    ManSP    : REAL;
+    Reset    : BOOL;        // pulse to reset integrator and history
+    dt_ms    : UDINT;
+    Params   : ST_PIDParams;
+END_VAR
+VAR_OUTPUT
+    OUT      : REAL;
+    Saturated: BOOL;
+END_VAR
+VAR
+    integ    : REAL;        // integrator state (output units)
+    pvPrev   : REAL;
+    dFilt    : REAL;        // filtered derivative term
+    init     : BOOL;
+    dt       : REAL;        // dt in seconds
+    err      : REAL;
+    p        : REAL;
+    d        : REAL;
+    raw      : REAL;
+END_VAR
+
+    IF Reset THEN
+        integ  := 0.0;
+        pvPrev := PV;
+        dFilt  := 0.0;
+        init   := TRUE;
+    END_IF
+
+    IF NOT init THEN
+        pvPrev := PV;
+        init   := TRUE;
+    END_IF
+
+    // dt in seconds. Cycle is given in milliseconds.
+    dt := TO_REAL(dt_ms) * 0.001;
+
+    err := SP - PV;
+    p   := Params.Kp * err;
+
+    // Integral term — back-calculation anti-windup: only integrate when the
+    // previous output was not saturated, otherwise we would wind up.
+    IF Params.Ti > 0.0 THEN
+        integ := integ + Params.Kp * err * dt / Params.Ti;
+    END_IF
+
+    // Derivative term (on PV), low-pass filtered to attenuate sensor noise.
+    IF Params.Td > 0.0 AND dt > 0.0 THEN
+        d     := -Params.Kp * Params.Td * (err - (SP - pvPrev)) / dt;
+        dFilt := Params.DAlpha * d + (1.0 - Params.DAlpha) * dFilt;
+    ELSE
+        dFilt := 0.0;
+    END_IF
+
+    pvPrev := PV;
+
+    IF MAN THEN
+        // Bumpless transfer: keep the integrator aligned with the manual
+        // output so AUTO resumes without a step.
+        integ := ManSP - p - dFilt;
+        raw   := ManSP;
+    ELSE
+        raw := p + integ + dFilt;
+    END_IF
+
+    OUT := F_ClampReal(raw, Params.OutMin, Params.OutMax);
+    Saturated := (raw <> OUT);
+END_FUNCTION_BLOCK

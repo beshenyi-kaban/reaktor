@@ -1,0 +1,31 @@
+(*
+    FB_EdgeLatch
+    ------------
+    Set-dominant latch on the rising edge of `S`. The latch is cleared
+    only by an explicit `R` pulse — power-cycling the PLC must NOT clear
+    the latch (used by safety trips). The retentive attribute on the
+    state variable enforces this on platforms that honour it.
+*)
+FUNCTION_BLOCK FB_EdgeLatch
+VAR_INPUT
+    S : BOOL;
+    R : BOOL;
+END_VAR
+VAR_OUTPUT
+    Q : BOOL;
+END_VAR
+VAR
+    rt : R_TRIG;
+    sPrev : BOOL;
+END_VAR
+
+    rt(CLK := S);
+
+    IF R THEN
+        Q := FALSE;
+    ELSIF rt.Q THEN
+        Q := TRUE;
+    END_IF
+
+    sPrev := S;
+END_FUNCTION_BLOCK

@@ -1,0 +1,18 @@
+(*
+    ST_Recipe
+    ---------
+    A complete batch recipe. Up to 32 phases per recipe.
+    The Crc16 field is computed over the byte image of Phases[1..NumPhases]
+    using F_CrcSum (polynomial CRC-16-CCITT, initial value 0xFFFF).
+    See PRG_Comms for the upload / verification flow.
+*)
+TYPE ST_Recipe :
+STRUCT
+    Id          : DWORD;
+    Name        : STRING(40);
+    Version     : INT;
+    NumPhases   : INT;                       // 1..32
+    Phases      : ARRAY[1..32] OF ST_Phase;
+    Crc16       : WORD;
+END_STRUCT
+END_TYPE

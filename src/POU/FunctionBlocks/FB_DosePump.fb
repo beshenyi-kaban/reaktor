@@ -1,0 +1,52 @@
+(*
+    FB_DosePump
+    -----------
+    Variable-speed dosing pump driver. Translates a desired mass flow
+    setpoint (kg/s) into a 0..100% speed command, applying a slow-start
+    ramp and a feedback trim from the mass flow transmitter.
+
+    A simple proportional trim (Ktrim) compensates for pump curve drift.
+    The trim is bipolar (positive deviation -> reduce speed; negative
+    deviation -> increase speed).
+*)
+FUNCTION_BLOCK FB_DosePump
+VAR_INPUT
+    SP_kgs        : REAL;
+    PV_kgs        : REAL;
+    Enable        : BOOL;
+    NominalKgsAt100: REAL;     // nameplate flow at 100 % speed
+    Ktrim         : REAL := 50.0;
+    SlewPctPerSec : REAL := 20.0;
+    dt_ms         : UDINT;
+END_VAR
+VAR_OUTPUT
+    SpeedPct      : REAL;
+END_VAR
+VAR
+    feedfwd       : REAL;
+    trim          : REAL;
+    target        : REAL;
+    dev           : REAL;
+    step          : REAL;
+END_VAR
+
+    IF NOT Enable OR NominalKgsAt100 <= 0.0 THEN
+        SpeedPct := 0.0;
+        RETURN;
+    END_IF
+
+    feedfwd := SP_kgs / NominalKgsAt100 * 100.0;
+    dev     := SP_kgs - PV_kgs;
+    trim    := Ktrim * ABS(dev);
+
+    target  := F_ClampReal(feedfwd + trim, 0.0, 100.0);
+
+    step := SlewPctPerSec * (TO_REAL(dt_ms) / 1000.0);
+    IF target > SpeedPct THEN
+        SpeedPct := SpeedPct + step;
+        IF SpeedPct > target THEN SpeedPct := target; END_IF
+    ELSIF target < SpeedPct THEN
+        SpeedPct := SpeedPct - step;
+        IF SpeedPct < target THEN SpeedPct := target; END_IF
+    END_IF
+END_FUNCTION_BLOCK

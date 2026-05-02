@@ -1,0 +1,17 @@
+(*
+    ST_AlarmRec
+    -----------
+    Single alarm log record. The first-out detector in FB_AlarmMgr
+    populates the ring buffer and the HMI driver in PRG_Comms reads
+    it on demand.
+*)
+TYPE ST_AlarmRec :
+STRUCT
+    Tag        : STRING(24);
+    Severity   : INT;          // 0=info, 1=warn, 2=alarm, 3=trip
+    Active     : BOOL;
+    Acked      : BOOL;
+    TStampMs   : UDINT;        // monotonic ms since boot
+    Value      : REAL;
+END_STRUCT
+END_TYPE

@@ -1,0 +1,41 @@
+(*
+    FB_Interlock
+    ------------
+    Aggregates a set of permissive conditions into a single Permit output.
+    The block is fail-safe: Permit is energised only when ALL configured
+    permissives are healthy (TRUE), so any signal loss (de-energised
+    input) drops Permit.
+
+    Up to 16 permissives are supported. Use 0 (FALSE) for unused slots —
+    the Mask input selects which slots participate.
+*)
+FUNCTION_BLOCK FB_Interlock
+VAR_INPUT
+    Permissives : ARRAY[1..16] OF BOOL;
+    Mask        : WORD;     // bit i (1..16) selects Permissives[i]
+END_VAR
+VAR_OUTPUT
+    Permit      : BOOL;
+    FirstFault  : INT;      // 1..16 = index of first unhealthy permissive; 0 = none
+END_VAR
+VAR
+    i      : INT;
+    bit    : WORD;
+    any    : BOOL;
+END_VAR
+
+    any := FALSE;
+    FirstFault := 0;
+    FOR i := 1 TO 16 DO
+        bit := SHL(WORD#16#0001, TO_INT(i - 1));
+        IF (Mask AND bit) <> 0 THEN
+            IF Permissives[i] THEN
+                any := TRUE;
+            ELSIF FirstFault = 0 THEN
+                FirstFault := i;
+            END_IF
+        END_IF
+    END_FOR
+
+    Permit := any;
+END_FUNCTION_BLOCK

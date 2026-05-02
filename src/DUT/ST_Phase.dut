@@ -1,0 +1,33 @@
+(*
+    ST_Phase
+    --------
+    A single phase / step within a recipe. The reactor executor (FB_RecipeExec)
+    walks the phase array sequentially; transitions are governed by either a
+    timer expiry, a process-value setpoint cross, or an external operator
+    confirmation, depending on TransitionMode.
+*)
+TYPE ST_Phase :
+STRUCT
+    Name           : STRING(32);
+
+    // Transition mode:
+    //   0 = timed (advance after Duration ms have elapsed in RUNNING)
+    //   1 = pv-cross (advance when |PV - Target| <= Tolerance)
+    //   2 = operator-ack (advance only when AckRequest is true)
+    TransitionMode : INT  := 0;
+
+    Duration       : TIME := T#0s;     // for mode 0
+    Target         : REAL := 0.0;      // for mode 1
+    Tolerance      : REAL := 0.5;      // for mode 1
+    AckRequest     : BOOL := FALSE;    // for mode 2; cleared on advance
+
+    // Setpoints applied while this phase is RUNNING
+    TempSP_K       : REAL := 298.15;
+    AgitatorSP_RPM : REAL := 0.0;
+    DoseTarget_kg  : REAL := 0.0;
+
+    // Phase-local interlocks: phase aborts if any of these conditions trip.
+    // Index meaning is shared with GVL_Tags.InterlockIds.
+    InterlockMask  : DWORD := 16#0000_0000;
+END_STRUCT
+END_TYPE

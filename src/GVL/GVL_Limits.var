@@ -1,0 +1,48 @@
+(*
+    GVL_Limits
+    ----------
+    Process limits and trip points. Values reflect the design basis (DB-2024-07).
+    Changes here require a Management-of-Change review.
+*)
+{attribute 'qualified_only'}
+VAR_GLOBAL CONSTANT
+    // Temperature trips (K)
+    TEMP_HI_WARN_K   : REAL := 363.15;   //  90 degC
+    TEMP_HI_TRIP_K   : REAL := 373.15;   // 100 degC
+    TEMP_LO_WARN_K   : REAL := 278.15;   //   5 degC
+
+    // Pressure trips (Pa, gauge)
+    PRESS_HI_WARN_Pa : REAL := 250000.0;
+    PRESS_HI_TRIP_Pa : REAL := 300000.0;
+
+    // Level limits (mm)
+    LEVEL_LO_TRIP_mm : REAL := 150.0;
+    LEVEL_HI_TRIP_mm : REAL := 1850.0;
+
+    // Feed deviation: alarm when |SP-PV|/SP exceeds this for more than the
+    // debounce period (5 s) while feed is commanded > 5 % of range.
+    FEED_DEV_FRAC    : REAL := 0.10;
+    FEED_DEV_DEB_MS  : UDINT := 5000;
+
+    // Agitator
+    AGI_MIN_RPM      : REAL := 30.0;
+    AGI_MAX_RPM      : REAL := 350.0;
+
+    // Engineering scaling (raw INT 0..27648 maps to span; Siemens-style)
+    RAW_FS           : REAL := 27648.0;
+
+    TEMP_RAW_LO_K    : REAL := 233.15;   // raw 0     => -40 degC
+    TEMP_RAW_HI_K    : REAL := 473.15;   // raw 27648 => 200 degC
+
+    PRESS_RAW_LO_Pa  : REAL := 0.0;
+    PRESS_RAW_HI_Pa  : REAL := 600000.0;
+
+    LEVEL_RAW_LO_mm  : REAL := 0.0;
+    LEVEL_RAW_HI_mm  : REAL := 2000.0;
+
+    FLOW_RAW_LO_KGH  : REAL := 0.0;
+    FLOW_RAW_HI_KGH  : REAL := 1500.0;
+
+    AGI_RAW_LO_RPM   : REAL := 0.0;
+    AGI_RAW_HI_RPM   : REAL := 400.0;
+END_VAR

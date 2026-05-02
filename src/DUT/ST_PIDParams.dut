@@ -1,0 +1,22 @@
+(*
+    ST_PIDParams
+    ------------
+    Tuning parameters for FB_PID. All times are in seconds.
+
+    Kp     : proportional gain (engineering units of OUT per EU of error)
+    Ti     : integral time;  set to 0 to disable integral action
+    Td     : derivative time; set to 0 to disable derivative action
+    OutMin : output low clamp
+    OutMax : output high clamp
+    DAlpha : derivative low-pass alpha [0..1] (1 = no filtering)
+*)
+TYPE ST_PIDParams :
+STRUCT
+    Kp      : REAL := 1.0;
+    Ti      : REAL := 10.0;
+    Td      : REAL := 0.0;
+    OutMin  : REAL := 0.0;
+    OutMax  : REAL := 100.0;
+    DAlpha  : REAL := 0.2;
+END_STRUCT
+END_TYPE

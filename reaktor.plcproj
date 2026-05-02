@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Name>reaktor</Name>
+    <ProjectGuid>{8a1f4c1e-2b6b-4e3e-9f0a-ce1a2c8d6f01}</ProjectGuid>
+    <PlcVersion>3.5.19.0</PlcVersion>
+    <Application>reaktor</Application>
+    <DefaultNamespace>Reaktor</DefaultNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\GVL\GVL_Tags.var" />
+    <Compile Include="src\GVL\GVL_Limits.var" />
+    <Compile Include="src\DUT\E_PhaseState.dut" />
+    <Compile Include="src\DUT\ST_Recipe.dut" />
+    <Compile Include="src\DUT\ST_Phase.dut" />
+    <Compile Include="src\DUT\ST_AlarmRec.dut" />
+    <Compile Include="src\DUT\ST_PIDParams.dut" />
+    <Compile Include="src\POU\Functions\F_LinearScale.fun" />
+    <Compile Include="src\POU\Functions\F_ClampReal.fun" />
+    <Compile Include="src\POU\Functions\F_Deadband.fun" />
+    <Compile Include="src\POU\Functions\F_CrcSum.fun" />
+    <Compile Include="src\POU\Functions\F_KgPerHourToKgPerSec.fun" />
+    <Compile Include="src\POU\FunctionBlocks\FB_PID.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_Ramp.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_Hysteresis.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_EdgeLatch.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_Totalizer.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_AlarmMgr.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_Interlock.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_ValveCtrl.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_TempCascade.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_RecipeExec.fb" />
+    <Compile Include="src\POU\FunctionBlocks\FB_DosePump.fb" />
+    <Compile Include="src\POU\Programs\PRG_Main.prg" />
+    <Compile Include="src\POU\Programs\PRG_Safety.prg" />
+    <Compile Include="src\POU\Programs\PRG_Comms.prg" />
+  </ItemGroup>
+  <ItemGroup>
+    <Task Include="MAIN">
+      <Priority>16</Priority>
+      <CycleTime>T#10ms</CycleTime>
+      <POU>PRG_Main</POU>
+    </Task>
+    <Task Include="SAFE">
+      <Priority>4</Priority>
+      <CycleTime>T#5ms</CycleTime>
+      <POU>PRG_Safety</POU>
+    </Task>
+    <Task Include="COMMS">
+      <Priority>24</Priority>
+      <CycleTime>T#50ms</CycleTime>
+      <POU>PRG_Comms</POU>
+    </Task>
+  </ItemGroup>
+</Project>

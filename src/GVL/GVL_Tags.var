@@ -1,0 +1,58 @@
+(*
+    GVL_Tags
+    --------
+    Tag glue between physical I/O (mapped via the device tree) and the
+    application logic. Names mirror the P&ID:
+
+      TT_201   reactor body temperature (RTD, K)
+      TT_202   jacket inlet temperature (RTD, K)
+      TT_203   jacket outlet temperature (RTD, K)
+      PT_201   reactor head pressure (Pa, gauge)
+      LT_201   reactor level (mm above tangent line)
+      FT_301   feed-A mass flow (kg/h)
+      FT_302   feed-B mass flow (kg/h)
+      FCV_301  feed-A control valve (0..100 %)
+      FCV_302  feed-B control valve (0..100 %)
+      AGI_201  agitator speed feedback (RPM)
+      ESD      emergency-stop hardwired loop (TRUE = healthy)
+*)
+{attribute 'qualified_only'}
+VAR_GLOBAL
+    TT_201      AT %IW10 : INT;
+    TT_202      AT %IW11 : INT;
+    TT_203      AT %IW12 : INT;
+    PT_201      AT %IW13 : INT;
+    LT_201      AT %IW14 : INT;
+    FT_301      AT %IW15 : INT;
+    FT_302      AT %IW16 : INT;
+    AGI_201     AT %IW17 : INT;
+
+    FCV_301_OUT AT %QW10 : INT;
+    FCV_302_OUT AT %QW11 : INT;
+    AGI_201_SP  AT %QW12 : INT;
+
+    ESD_OK      AT %IX0.0 : BOOL;
+    ESD_RESET   AT %IX0.1 : BOOL;
+    AGI_RUN_FB  AT %IX0.2 : BOOL;
+    AGI_FAULT   AT %IX0.3 : BOOL;
+
+    // Internal scaled engineering values (populated each scan from raw INT)
+    TT_201_K    : REAL;
+    TT_202_K    : REAL;
+    TT_203_K    : REAL;
+    PT_201_Pa   : REAL;
+    LT_201_mm   : REAL;
+    FT_301_kgs  : REAL;   // kg / s
+    FT_302_kgs  : REAL;
+    AGI_201_RPM : REAL;
+
+    CycleMs     : UDINT;  // measured cycle time, populated by PRG_Main
+
+    // Interlock-id bit positions (used in ST_Phase.InterlockMask)
+    IL_HIGH_TEMP    : INT := 0;
+    IL_HIGH_PRESS   : INT := 1;
+    IL_LOW_LEVEL    : INT := 2;
+    IL_HIGH_LEVEL   : INT := 3;
+    IL_AGI_FAULT    : INT := 4;
+    IL_FEED_DEVIATE : INT := 5;
+END_VAR

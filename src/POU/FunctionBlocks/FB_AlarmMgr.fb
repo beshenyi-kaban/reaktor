@@ -1,0 +1,72 @@
+(*
+    FB_AlarmMgr
+    -----------
+    Simple alarm manager with first-out detection.
+
+    On a rising edge of any monitored condition the alarm is recorded
+    in the ring buffer and the FirstOutTag output captures the tag of
+    the first alarm of the active group (cleared on full acknowledgement).
+
+    The ring buffer holds the most recent 50 events. Older events are
+    overwritten in FIFO order; HMI clients should poll fast enough to
+    avoid loss.
+*)
+FUNCTION_BLOCK FB_AlarmMgr
+VAR_INPUT
+    Tag        : STRING(24);
+    Severity   : INT;
+    Cond       : BOOL;
+    Value      : REAL;
+    Ack        : BOOL;
+    NowMs      : UDINT;
+END_VAR
+VAR_OUTPUT
+    FirstOutTag : STRING(24);
+    AnyActive   : BOOL;
+    AnyUnacked  : BOOL;
+END_VAR
+VAR
+    Buffer : ARRAY[1..50] OF ST_AlarmRec;
+    Head   : INT;            // points to oldest written slot
+    Count  : INT;            // total events written since boot
+    rt     : R_TRIG;
+    ft     : F_TRIG;
+    rec    : ST_AlarmRec;
+    activeNow : BOOL;
+END_VAR
+
+    rt(CLK := Cond);
+    ft(CLK := Cond);
+
+    IF rt.Q THEN
+        rec.Tag      := Tag;
+        rec.Severity := Severity;
+        rec.Active   := TRUE;
+        rec.Acked    := FALSE;
+        rec.TStampMs := NowMs;
+        rec.Value    := Value;
+        Buffer[Head MOD 50] := rec;
+        Head := (Head + 1) MOD 50;
+        Count := Count + 1;
+        IF FirstOutTag = '' THEN
+            FirstOutTag := Tag;
+        END_IF
+    END_IF
+
+    IF ft.Q THEN
+        // Mark the most recent record for this tag as inactive.
+        // Only the latest matching record is updated.
+        Buffer[Head].Active := FALSE;
+    END_IF
+
+    IF Ack THEN
+        Buffer[Head].Acked := TRUE;
+        IF NOT Cond THEN
+            FirstOutTag := '';
+        END_IF
+    END_IF
+
+    activeNow  := Cond;
+    AnyActive  := activeNow;
+    AnyUnacked := activeNow AND NOT Buffer[Head].Acked;
+END_FUNCTION_BLOCK

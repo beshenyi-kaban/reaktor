@@ -1,0 +1,35 @@
+(*
+    FB_Totalizer
+    ------------
+    Integrates a mass-flow input (kg/s) into a running total (kg).
+    Designed for batch dosing: the caller arms the totalizer with
+    `Enable := TRUE` at the start of a phase and reads `Total_kg` to
+    decide when the dose target has been reached.
+
+    Internal accumulation is performed in REAL. For batches running
+    longer than ~6 hours at flows above 1 kg/s consider FB_TotalizerL
+    (LREAL variant).
+*)
+FUNCTION_BLOCK FB_Totalizer
+VAR_INPUT
+    Flow_kgs  : REAL;
+    Enable    : BOOL;
+    Reset     : BOOL;
+    dt_ms     : UDINT;
+END_VAR
+VAR_OUTPUT
+    Total_kg  : REAL;
+END_VAR
+VAR
+    dt        : REAL;
+END_VAR
+
+    IF Reset THEN
+        Total_kg := 0.0;
+    END_IF
+
+    IF Enable THEN
+        dt := TO_REAL(dt_ms) / 1000.0;
+        Total_kg := Total_kg + Flow_kgs * dt;
+    END_IF
+END_FUNCTION_BLOCK

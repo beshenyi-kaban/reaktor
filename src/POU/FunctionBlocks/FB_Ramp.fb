@@ -1,0 +1,52 @@
+(*
+    FB_Ramp
+    -------
+    Generates a ramped output that tracks Target at a maximum rate of
+    `RatePerSec` engineering units per second.
+
+    On each invocation the block advances the internal output by
+    RatePerSec * dt towards Target, stopping when the output equals Target.
+*)
+FUNCTION_BLOCK FB_Ramp
+VAR_INPUT
+    Target      : REAL;
+    RatePerSec  : REAL;     // > 0
+    dt_ms       : UDINT;
+    Reset       : BOOL;     // forces OUT := Target with no ramping
+END_VAR
+VAR_OUTPUT
+    OUT         : REAL;
+    Done        : BOOL;
+END_VAR
+VAR
+    step        : REAL;     // signed step computed at start of each ramp
+    targetCache : REAL;
+    primed      : BOOL;
+END_VAR
+
+    IF Reset THEN
+        OUT := Target;
+        Done := TRUE;
+        primed := FALSE;
+        RETURN;
+    END_IF
+
+    // Recompute the per-cycle step magnitude only once per ramp; subsequent
+    // changes to Target are honoured at the next ramp.
+    IF NOT primed THEN
+        step        := RatePerSec * TO_REAL(dt_ms) * 0.001;
+        targetCache := Target;
+        primed      := TRUE;
+    END_IF
+
+    IF OUT < targetCache THEN
+        OUT := OUT + step;
+        IF OUT > targetCache THEN OUT := targetCache; END_IF
+    ELSIF OUT > targetCache THEN
+        OUT := OUT - step;
+        IF OUT < targetCache THEN OUT := targetCache; END_IF
+    END_IF
+
+    Done := (OUT = targetCache);
+    IF Done THEN primed := FALSE; END_IF
+END_FUNCTION_BLOCK

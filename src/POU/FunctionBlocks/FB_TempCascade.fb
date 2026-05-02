@@ -1,0 +1,68 @@
+(*
+    FB_TempCascade
+    --------------
+    Cascade temperature controller for a jacketed reactor.
+
+    The OUTER (master) loop tracks the reactor body temperature `BodyT_K`
+    against the body setpoint `BodySP_K` and produces a jacket setpoint
+    `JacketSP_C`. The INNER (slave) loop tracks the jacket inlet
+    temperature `JacketT_C` and produces the cooling/heating valve output.
+
+    The slave is faster than the master by design (typ. 5x). The master
+    output is clamped to [JacketSP_Min_C, JacketSP_Max_C] to bound the
+    achievable jacket setpoint.
+
+    NOTE: outer loop runs in degC, inner loop in degC; conversion to/from
+    K happens inside this block at the master input.
+*)
+FUNCTION_BLOCK FB_TempCascade
+VAR_INPUT
+    BodySP_K        : REAL;
+    BodyT_K         : REAL;
+    JacketT_C       : REAL;
+    Auto            : BOOL;
+    ManValvePct     : REAL;
+    dt_ms           : UDINT;
+    Outer           : ST_PIDParams;
+    Inner           : ST_PIDParams;
+    JacketSP_Min_C  : REAL;
+    JacketSP_Max_C  : REAL;
+END_VAR
+VAR_OUTPUT
+    JacketSP_C      : REAL;
+    ValvePct        : REAL;
+END_VAR
+VAR
+    pidOuter        : FB_PID;
+    pidInner        : FB_PID;
+    bodySP_C        : REAL;
+    bodyT_C         : REAL;
+END_VAR
+
+    bodySP_C := BodySP_K - 273.15;
+    bodyT_C  := BodyT_K;        // jacket / inner loop already in degC
+
+    pidOuter(
+        SP    := bodySP_C,
+        PV    := bodyT_C,
+        MAN   := NOT Auto,
+        ManSP := (JacketSP_Min_C + JacketSP_Max_C) * 0.5,
+        Reset := FALSE,
+        dt_ms := dt_ms,
+        Params:= Outer
+    );
+
+    JacketSP_C := F_ClampReal(pidOuter.OUT, JacketSP_Min_C, JacketSP_Max_C);
+
+    pidInner(
+        SP    := JacketSP_C,
+        PV    := JacketT_C,
+        MAN   := NOT Auto,
+        ManSP := ManValvePct,
+        Reset := FALSE,
+        dt_ms := dt_ms,
+        Params:= Inner
+    );
+
+    ValvePct := pidInner.OUT;
+END_FUNCTION_BLOCK

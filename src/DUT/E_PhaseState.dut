@@ -1,0 +1,19 @@
+(*
+    E_PhaseState
+    ------------
+    Enumerated states for an ISA-88 phase / step within FB_RecipeExec.
+
+    Numerical values are stable: persisted batch records reference the
+    integer code, so values must not be renumbered.
+*)
+TYPE E_PhaseState :
+(
+    IDLE       := 0,
+    HELD       := 1,    // Operator hold; resumes to RUNNING on release
+    RUNNING    := 2,
+    COMPLETE   := 3,
+    ABORTING   := 4,
+    ABORTED    := 5,
+    FAULTED    := 6
+) INT;
+END_TYPE
